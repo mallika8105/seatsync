@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Ticket } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -20,7 +21,14 @@ export function Logo() {
 
 export function Header() {
   const path = usePathname();
-  const { user, ready, logout } = useAuth();
+  const { user, ready: authReady, logout } = useAuth();
+  // Auth lives in localStorage, which the server can't see. The header streams in under
+  // <Suspense>, so by the time it hydrates the auth state may already be known; rendering the
+  // account area only after this component mounts keeps the first client render identical
+  // to the server HTML (no hydration mismatch).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const ready = mounted && authReady;
   const link = (href: string, label: string) => (
     <Link href={href} className={`text-sm font-medium transition-colors ${path === href || (href !== "/" && path.startsWith(href)) ? "text-ink" : "text-ink-2 hover:text-ink"}`}>{label}</Link>
   );
