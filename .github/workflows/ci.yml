@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend tests + concurrency proof
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: seatsync
+          POSTGRES_PASSWORD: seatsync
+          POSTGRES_DB: seatsync
+        ports: ["5444:5432"]
+        options: >-
+          --health-cmd "pg_isready -U seatsync" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6391:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://seatsync:seatsync@localhost:5444/seatsync
+      REDIS_URL: redis://localhost:6391
+      JWT_SECRET: ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - run: npm ci && npm ci --prefix backend
+      - name: Typecheck and unit/integration tests
+        working-directory: backend
+        run: |
+          npm run typecheck
+          npm run seed
+          npm test
+      - name: Start API
+        working-directory: backend
+        run: |
+          npm run build
+          nohup node dist/index.js > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:4100/health && break; sleep 1; done
+      - name: Concurrency proof (50 users, one seat)
+        run: npm run test:concurrency
+      - name: API log
+        if: always()
+        run: tail -n 50 backend/api.log
+
+  frontend:
+    name: Frontend typecheck + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npx next build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
