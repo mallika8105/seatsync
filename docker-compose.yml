@@ -1,0 +1,32 @@
+# Works with `docker compose` and `podman compose`.
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: seatsync
+      POSTGRES_PASSWORD: seatsync
+      POSTGRES_DB: seatsync
+    ports:
+      - "127.0.0.1:5444:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seatsync"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: docker.io/library/redis:7-alpine
+    # Ex = keyspace notifications for expired keys: a lapsed seat hold is pushed to every open seat map
+    command: ["redis-server", "--notify-keyspace-events", "Ex", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6391:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
