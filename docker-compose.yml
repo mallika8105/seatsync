@@ -1,4 +1,6 @@
 # Works with `docker compose` and `podman compose`.
+#   podman compose up -d postgres redis   -> infra only (run api/web with npm run dev)
+#   podman compose up -d --build          -> everything: web on http://localhost:3002, API on :4100
 services:
   postgres:
     image: docker.io/library/postgres:16-alpine
@@ -27,6 +29,32 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://seatsync:seatsync@postgres:5432/seatsync
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret}
+      CORS_ORIGIN: http://localhost:3002
+      PORT: "4100"
+    ports:
+      - "127.0.0.1:4100:4100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4100
+    ports:
+      - "127.0.0.1:3002:3002"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
