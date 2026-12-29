@@ -1,0 +1,14 @@
+{
+  "name": "seatsync",
+  "private": true,
+  "description": "Live seat booking with real-time seat maps and double-booking prevention",
+  "type": "module",
+  "scripts": {
+    "test:concurrency": "tsx scripts/concurrency-test.ts"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.18"
+  }
+}
